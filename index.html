@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Golden Plate Restaurant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Poppins:wght@300;400;600&display=swap');
+        
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+        .serif { font-family: 'Playfair+Display', serif; }
+        .gold-gradient {
+            background: linear-gradient(135deg, #d4af37 0%, #f9e29c 50%, #b8860b 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .gold-bg {
+            background: linear-gradient(135deg, #d4af37 0%, #b8860b 100%);
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(212, 175, 55, 0.15);
+        }
+        .page-transition {
+            animation: fadeIn 0.4s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .custom-scroll::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #d4af37;
+            border-radius: 10px;
+        }
+        .option-btn.active {
+            background-color: #d4af37 !important;
+            color: #0f172a !important;
+            border-color: #d4af37 !important;
+        }
+        img {
+            background-color: #1e293b; /* Placeholder color while loading */
+        }
+    </style>
+</head>
+<body class="max-w-md mx-auto min-h-screen shadow-2xl relative overflow-x-hidden flex flex-col">
+
+    <div id="app" class="flex-grow pb-24"></div>
+
+    <!-- Floating Cart Bar -->
+    <div id="cart-bar" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md gold-bg p-4 flex justify-between items-center hidden z-50 rounded-t-3xl shadow-2xl">
+        <div class="text-white">
+            <p class="text-[10px] opacity-80 uppercase tracking-widest">Keranjang</p>
+            <p class="font-bold"><span id="cart-count">0</span> Item dipilih</p>
+        </div>
+        <button onclick="goToCheckout()" class="bg-slate-900 text-yellow-500 px-6 py-2 rounded-full font-bold shadow-md active:scale-95 transition">
+            Lihat Pesanan <i class="fas fa-receipt ml-1"></i>
+        </button>
+    </div>
+
+    <!-- Modal Kustomisasi -->
+    <div id="custom-modal" class="fixed inset-0 bg-black/95 z-[60] flex items-center justify-center hidden p-6">
+        <div class="bg-slate-900 border border-yellow-500/30 p-6 rounded-3xl w-full max-w-sm max-h-[85vh] overflow-y-auto">
+            <h3 id="modal-title" class="serif text-2xl text-yellow-500 mb-6 text-center">Pilihan</h3>
+            <div id="modal-content" class="space-y-6"></div>
+            <div class="mt-8 flex gap-3">
+                <button onclick="closeModal()" class="flex-1 py-3 text-gray-500 text-sm">Batal</button>
+                <button id="modal-confirm-btn" class="flex-1 gold-bg py-3 rounded-xl font-bold text-slate-900 text-sm">Konfirmasi</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentPage = 1;
+        let selectedTable = null;
+        let cart = [];
+        let pendingItem = null;
+        let paymentMethod = 'qris';
+        
+        let tempSteakCut = 'Sirloin';
+        let tempSteakDoneness = 'Medium';
+        let tempSteakSauce = 'Black Pepper';
+
+        const menuItems = [
+            { id: 1, name: 'Beef Steak', price: 125000, category: 'Main Course', isSteak: true, img: 'https://images.unsplash.com/photo-1600891964092-4316c288032e?q=80&w=600&auto=format&fit=crop' },
+            { id: 11, name: 'Meatballs Peanut Sauce', price: 68000, category: 'Main Course', img: 'https://images.unsplash.com/photo-1529854140021-15893722f98a?q=80&w=600&auto=format&fit=crop' },
+            { id: 2, name: 'Fish and Chips', price: 85000, category: 'Main Course', img: 'https://images.unsplash.com/photo-1524339102455-67bebc7fc305?q=80&w=600&auto=format&fit=crop' },
+            { id: 3, name: 'Zuppa Soup', price: 55000, category: 'Main Course', img: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?q=80&w=600&auto=format&fit=crop' },
+            { id: 4, name: 'Pasta', price: 60000, category: 'Main Course', img: 'https://images.unsplash.com/photo-1473093226795-af9932fe5856?q=80&w=600&auto=format&fit=crop' },
+            { id: 5, name: 'Lemon Tea', price: 25000, category: 'Drinks', img: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?q=80&w=600&auto=format&fit=crop' },
+            { id: 6, name: 'Orange Juice', price: 25000, category: 'Drinks', img: 'https://images.unsplash.com/photo-1613478223719-2ab802602423?q=80&w=600&auto=format&fit=crop' },
+            { id: 7, name: 'Hot Chocolate', price: 32000, category: 'Drinks', img: 'https://images.unsplash.com/photo-1544787210-2211d64b36b1?q=80&w=600&auto=format&fit=crop' },
+            { id: 8, name: 'Milkshake', price: 28000, category: 'Drinks', isMilkshake: true, img: 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?q=80&w=600&auto=format&fit=crop' },
+            { id: 9, name: 'Cheesecake', price: 45000, category: 'Dessert', img: 'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?q=80&w=600&auto=format&fit=crop' },
+            { id: 10, name: 'Pudding Cheese', price: 35000, category: 'Dessert', img: 'https://images.unsplash.com/photo-1551024709-8f23befc6f87?q=80&w=600&auto=format&fit=crop' }
+        ];
+
+        function render() {
+            const app = document.getElementById('app');
+            const cartBar = document.getElementById('cart-bar');
+            
+            if (currentPage === 1) {
+                cartBar.classList.add('hidden');
+                app.innerHTML = `
+                    <div class="h-screen flex flex-col items-center justify-center px-8 text-center page-transition">
+                        <div class="mb-6"><i class="fas fa-utensils text-5xl gold-gradient"></i></div>
+                        <h1 class="serif text-xl text-gray-400 tracking-widest uppercase mb-1">Welcome to</h1>
+                        <h2 class="serif text-4xl font-bold gold-gradient mb-4 text-center">The Golden Plate</h2>
+                        <p class="text-gray-500 italic font-light mb-12">"Elegan dalam setiap rasa, mewah dalam setiap sajian"</p>
+                        <button onclick="nextPage()" class="gold-bg w-full py-4 rounded-2xl font-bold text-lg text-slate-900 shadow-xl active:scale-95 transition">
+                            Pesan Sekarang
+                        </button>
+                    </div>
+                `;
+            } else if (currentPage === 2) {
+                app.innerHTML = `
+                    <div class="p-8 page-transition h-screen flex flex-col">
+                        <h2 class="serif text-2xl font-bold gold-gradient mb-6 text-center">Pilih Nomor Meja</h2>
+                        <div class="grid grid-cols-4 gap-3 flex-grow overflow-y-auto custom-scroll pr-2 mb-6">
+                            ${Array.from({length: 20}, (_, i) => i + 1).map(num => `
+                                <button onclick="setTable(${num})" class="h-14 rounded-xl border flex items-center justify-center font-bold transition
+                                    ${selectedTable === num ? 'bg-yellow-500 border-yellow-500 text-slate-900' : 'border-white/10 glass-card text-white'}">
+                                    ${num}
+                                </button>
+                            `).join('')}
+                        </div>
+                        <button onclick="nextPage()" ${!selectedTable ? 'disabled' : ''} 
+                            class="gold-bg w-full py-4 rounded-2xl font-bold text-lg text-slate-900 disabled:opacity-20 transition">
+                            Masuk ke Menu
+                        </button>
+                    </div>
+                `;
+            } else if (currentPage === 3) {
+                cartBar.classList.remove('hidden');
+                const cats = [...new Set(menuItems.map(i => i.category))];
+                app.innerHTML = `
+                    <div class="p-6 page-transition">
+                        <div class="flex justify-between items-end mb-8">
+                            <div>
+                                <h2 class="serif text-2xl font-bold gold-gradient">Daftar Menu</h2>
+                                <p class="text-[10px] text-gray-500 tracking-widest uppercase">Meja Nomor: ${selectedTable}</p>
+                            </div>
+                            <i class="fas fa-crown text-yellow-600 opacity-50"></i>
+                        </div>
+                        ${cats.map(cat => `
+                            <div class="mb-10">
+                                <h3 class="serif text-sm text-yellow-500 mb-4 border-b border-yellow-500/20 pb-1 uppercase tracking-widest">${cat}</h3>
+                                <div class="space-y-5">
+                                    ${menuItems.filter(i => i.category === cat).map(item => `
+                                        <div class="glass-card rounded-2xl overflow-hidden flex h-28 border border-white/5 shadow-lg">
+                                            <div class="w-28 h-full flex-shrink-0 relative">
+                                                <img src="${item.img}" 
+                                                     class="w-full h-full object-cover" 
+                                                     alt="${item.name}"
+                                                     onerror="this.src='https://via.placeholder.com/150/1e293b/d4af37?text=${item.name.replace(' ', '+')}'">
+                                            </div>
+                                            <div class="p-3 flex flex-col justify-between flex-grow bg-white/5">
+                                                <div>
+                                                    <h4 class="font-bold text-sm leading-tight text-white">${item.name}</h4>
+                                                    <p class="text-yellow-500 text-xs font-bold mt-1 tracking-wide">Rp ${item.price.toLocaleString()}</p>
+                                                </div>
+                                                <button onclick="handleAddToCart(${item.id})" class="self-end gold-bg w-9 h-9 rounded-xl flex items-center justify-center shadow-lg active:scale-90 transition">
+                                                    <i class="fas fa-plus text-slate-900 text-xs"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+                updateCartCount();
+            } else if (currentPage === 4) {
+                cartBar.classList.add('hidden');
+                const subtotal = cart.reduce((sum, item) => sum + item.price, 0);
+                const tax = subtotal * 0.10;
+                const total = subtotal + tax;
+                
+                app.innerHTML = `
+                    <div class="p-8 page-transition">
+                        <div class="flex items-center mb-6">
+                            <button onclick="prevPage()" class="mr-4 text-gray-400 p-2"><i class="fas fa-arrow-left"></i></button>
+                            <h2 class="serif text-xl font-bold">Ringkasan Pesanan</h2>
+                        </div>
+
+                        <div class="glass-card rounded-3xl p-6 mb-6">
+                            <div class="space-y-3 mb-6 max-h-48 overflow-y-auto custom-scroll pr-2">
+                                ${cart.length === 0 ? '<p class="text-center text-gray-500 py-4 text-xs italic">Keranjang kosong</p>' : 
+                                  cart.map((item, idx) => `
+                                    <div class="flex justify-between items-start text-sm">
+                                        <div>
+                                            <p class="font-medium text-white">${item.name}</p>
+                                            <p class="text-[9px] text-yellow-500 leading-tight italic">${item.variant || ''}</p>
+                                        </div>
+                                        <div class="flex items-center gap-3">
+                                            <span class="text-xs text-gray-300">Rp ${item.price.toLocaleString()}</span>
+                                            <button onclick="removeFromCart(${idx})" class="text-red-400 text-[10px]"><i class="fas fa-trash-alt"></i></button>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <div class="border-t border-white/5 pt-4 space-y-2 text-sm">
+                                <div class="flex justify-between text-gray-400">
+                                    <span>Subtotal</span>
+                                    <span>Rp ${subtotal.toLocaleString()}</span>
+                                </div>
+                                <div class="flex justify-between text-gray-400">
+                                    <span>PPN (10%)</span>
+                                    <span>Rp ${tax.toLocaleString()}</span>
+                                </div>
+                                <div class="flex justify-between font-bold text-white pt-2 border-t border-white/10">
+                                    <span class="gold-gradient">Total Akhir</span>
+                                    <span class="gold-gradient">Rp ${total.toLocaleString()}</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-6">
+                            <label class="text-[10px] text-gray-500 uppercase tracking-widest block mb-2">Metode Pembayaran</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button onclick="setPayment('qris')" class="py-3 rounded-xl border flex flex-col items-center justify-center gap-1 text-[9px] transition ${paymentMethod === 'qris' ? 'border-yellow-500 bg-yellow-500/10 text-yellow-500' : 'border-white/10 text-gray-500'}">
+                                    <i class="fas fa-qrcode text-sm"></i> QRIS
+                                </button>
+                                <button onclick="setPayment('debit')" class="py-3 rounded-xl border flex flex-col items-center justify-center gap-1 text-[9px] transition ${paymentMethod === 'debit' ? 'border-yellow-500 bg-yellow-500/10 text-yellow-500' : 'border-white/10 text-gray-500'}">
+                                    <i class="fas fa-credit-card text-sm"></i> DEBIT
+                                </button>
+                                <button onclick="setPayment('cash')" class="py-3 rounded-xl border flex flex-col items-center justify-center gap-1 text-[9px] transition ${paymentMethod === 'cash' ? 'border-yellow-500 bg-yellow-500/10 text-yellow-500' : 'border-white/10 text-gray-500'}">
+                                    <i class="fas fa-money-bill-wave text-sm"></i> TUNAI
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="text-center p-6 glass-card rounded-3xl min-h-[140px] flex flex-col justify-center items-center">
+                            ${paymentMethod === 'qris' ? `
+                                <div class="bg-white p-2 rounded-xl inline-block mb-2">
+                                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=GOLDEN_PLATE_MEJA_${selectedTable}_RP_${total}" alt="QRIS">
+                                </div>
+                                <p class="text-[9px] text-gray-500 uppercase tracking-wider">Silakan Scan Barcode</p>
+                            ` : paymentMethod === 'debit' ? `
+                                <div class="py-2">
+                                    <i class="fas fa-credit-card text-4xl text-yellow-500 mb-3 opacity-80"></i>
+                                    <p class="text-sm font-bold text-white mb-1">DEBIT / ATM CARD</p>
+                                    <p class="text-[10px] text-gray-400 leading-relaxed px-4">Serahkan kartu Anda ke kasir atau panggil pelayan ke Meja ${selectedTable}.</p>
+                                </div>
+                            ` : `
+                                <div class="py-2">
+                                    <i class="fas fa-wallet text-4xl text-yellow-500 mb-3 opacity-80"></i>
+                                    <p class="text-sm font-bold text-white mb-1">TUNAI / CASH</p>
+                                    <p class="text-[10px] text-gray-400 leading-relaxed px-4">Pelayan kami akan mendatangi Meja ${selectedTable} untuk memproses pembayaran tunai.</p>
+                                </div>
+                            `}
+                        </div>
+                        
+                        <button onclick="resetApp()" class="mt-8 w-full text-gray-600 text-[10px] uppercase tracking-widest hover:text-white transition">Reset & Batalkan</button>
+                    </div>
+                `;
+            }
+        }
+
+        function nextPage() { currentPage++; render(); }
+        function prevPage() { currentPage--; render(); }
+        function setTable(num) { selectedTable = num; render(); }
+        function setPayment(m) { paymentMethod = m; render(); }
+
+        function handleAddToCart(id) {
+            const item = menuItems.find(i => i.id === id);
+            pendingItem = item;
+            if (item.isSteak) openSteakModal();
+            else if (item.isMilkshake) openMilkshakeModal();
+            else { cart.push({...item}); updateCartCount(); }
+        }
+
+        function openSteakModal() {
+            tempSteakCut = 'Sirloin';
+            tempSteakDoneness = 'Medium';
+            tempSteakSauce = 'Black Pepper';
+            document.getElementById('modal-title').innerText = "Konfigurasi Steak";
+            updateSteakModalContent();
+            document.getElementById('modal-confirm-btn').onclick = () => {
+                cart.push({...pendingItem, variant: `${tempSteakCut}, ${tempSteakDoneness}, Sauce: ${tempSteakSauce}`});
+                closeModal();
+                updateCartCount();
+            };
+            document.getElementById('custom-modal').classList.remove('hidden');
+        }
+
+        function updateSteakModalContent() {
+            const content = document.getElementById('modal-content');
+            content.innerHTML = `
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-[9px] text-gray-500 uppercase mb-2 block tracking-widest">Daging</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="tempSteakCut='Sirloin';updateSteakModalContent()" class="option-btn py-2 border border-white/10 rounded-lg text-xs bg-white/5 transition ${tempSteakCut === 'Sirloin' ? 'active' : ''}">Sirloin</button>
+                            <button onclick="tempSteakCut='Tenderloin';updateSteakModalContent()" class="option-btn py-2 border border-white/10 rounded-lg text-xs bg-white/5 transition ${tempSteakCut === 'Tenderloin' ? 'active' : ''}">Tenderloin</button>
+                        </di
